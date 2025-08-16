@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pro Typing Tester</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--caret:#22c55e;}
+    html,body{height:100%}
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+    .caret{position:absolute;width:2px;height:1.4em;background:var(--caret);animation:blink 1s step-end infinite;box-shadow:0 0 0 1px rgba(34,197,94,.15)}
+    @keyframes blink{50%{opacity:0}}
+    .word span{transition:background-color .1s,color .1s}
+    .key{user-select:none}
+    .key.active{transform:translateY(1px);box-shadow:inset 0 2px 4px rgba(0,0,0,.15)}
+    .scroll-area::-webkit-scrollbar{height:8px}
+    .scroll-area::-webkit-scrollbar-thumb{background:#ddd;border-radius:999px}
+    .btn{ @apply px-3 py-2 rounded-xl shadow-sm border border-gray-200 hover:shadow transition bg-white text-gray-800}
+    .btn.active{ @apply bg-gray-900 text-white}
+    .chip{ @apply text-xs px-2 py-1 rounded-full bg-gray-100 border border-gray-200}
+    .stat{ @apply text-center p-3 rounded-2xl bg-white border border-gray-200 shadow-sm}
+    .kbd{ @apply px-2 py-1 rounded-lg border text-xs font-medium bg-gray-50}
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-slate-100 min-h-screen">
+  <div class="max-w-5xl mx-auto p-4 sm:p-6">
+    <!-- Header -->
+    <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-2xl bg-black text-white grid place-items-center shadow">⌨️</div>
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Pro Typing Tester</h1>
+          <p class="text-gray-500 text-sm">Timer / Words • English / বাংলা • Live WPM • Accuracy • Errors</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnStart" class="btn">Start (⏎ or Any key)</button>
+        <button id="btnReset" class="btn">Reset (Esc)</button>
+      </div>
+    </header>
+
+    <!-- Controls -->
+    <section class="grid lg:grid-cols-3 gap-3 mb-4">
+      <div class="p-4 rounded-2xl bg-white border border-gray-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-semibold">Mode</h3>
+          <span id="activeModeLabel" class="chip">Timer</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn modeBtn active" data-mode="timer">⏱️ Timer</button>
+          <button class="btn modeBtn" data-mode="words">📝 Words</button>
+        </div>
+        <div id="timerOptions" class="mt-3 flex flex-wrap gap-2">
+          <button class="btn optBtn active" data-value="15">15s</button>
+          <button class="btn optBtn" data-value="30">30s</button>
+          <button class="btn optBtn" data-value="60">60s</button>
+          <button class="btn optBtn" data-value="120">120s</button>
+        </div>
+        <div id="wordOptions" class="mt-3 hidden flex flex-wrap gap-2">
+          <button class="btn wordBtn active" data-value="25">25</button>
+          <button class="btn wordBtn" data-value="50">50</button>
+          <button class="btn wordBtn" data-value="100">100</button>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-white border border-gray-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-semibold">Language</h3>
+          <span id="langLabel" class="chip">English</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn langBtn active" data-lang="en">🇬🇧 English</button>
+          <button class="btn langBtn" data-lang="bn">🇧🇩 বাংলা</button>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button id="btnRandom" class="btn">🔀 Random Text</button>
+          <button id="btnCustom" class="btn">✍️ Custom Text</button>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-white border border-gray-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-semibold">Live Stats</h3>
+          <span class="chip">Real-time</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <div class="stat"><div class="text-xs text-gray-500">Time</div><div id="statTime" class="text-xl font-semibold">60</div></div>
+          <div class="stat"><div class="text-xs text-gray-500">WPM</div><div id="statWPM" class="text-xl font-semibold">0</div></div>
+          <div class="stat"><div class="text-xs text-gray-500">Accuracy</div><div id="statAcc" class="text-xl font-semibold">100%</div></div>
+          <div class="stat"><div class="text-xs text-gray-500">Errors</div><div id="statErr" class="text-xl font-semibold">0</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Typing Area Card -->
+    <section class="relative p-4 sm:p-6 rounded-3xl bg-white border border-gray-200 shadow-md">
+      <div class="flex items-center justify-between mb-3 text-sm text-gray-600">
+        <div class="flex items-center gap-2"><span class="kbd">Enter</span><span>→ Start / Next line</span></div>
+        <div class="flex items-center gap-2"><span class="kbd">Backspace</span><span>→ Fix mistakes</span></div>
+        <div class="flex items-center gap-2"><span class="kbd">Esc</span><span>→ Reset</span></div>
+      </div>
+
+      <div id="textWrap" class="relative overflow-hidden rounded-2xl border bg-white">
+        <div id="textScroll" class="scroll-area overflow-auto max-h-[260px] p-4 leading-8 tracking-wide text-gray-800 select-none">
+          <div id="text" class="whitespace-pre-wrap"></div>
+          <div id="caret" class="caret" style="top:8px;left:8px"></div>
+        </div>
+      </div>
+
+      <div class="mt-3 flex items-center justify-between">
+        <div class="text-sm text-gray-600">Last key: <span id="lastKey" class="font-medium">—</span></div>
+        <!-- <div class="text-sm text-gray-500">Auto-scroll • Smart caret • Bangla/English</div> -->
+      </div>
+    </section>
+
+    <!-- On-screen keyboard -->
+    <section class="mt-4 p-4 rounded-3xl bg-white border border-gray-200 shadow-sm">
+      <div class="text-sm text-gray-600 mb-2">On‑screen Keyboard</div>
+      <div id="kb" class="grid gap-2">
+        <div class="kb-row flex gap-2 justify-center"></div>
+        <div class="kb-row flex gap-2 justify-center"></div>
+        <div class="kb-row flex gap-2 justify-center"></div>
+        <div class="kb-row flex gap-2 justify-center"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Custom text modal -->
+  <div id="modal" class="fixed inset-0 hidden items-center justify-center z-50">
+    <div class="absolute inset-0 bg-black/40"></div>
+    <div class="relative bg-white rounded-2xl w-[min(680px,92vw)] p-5 border border-gray-200 shadow-xl">
+      <h3 class="text-lg font-semibold mb-2">Paste your custom text</h3>
+      <textarea id="customInput" class="w-full h-40 p-3 border rounded-xl outline-none focus:ring-2 focus:ring-gray-900/20" placeholder="Paste here…"></textarea>
+      <div class="mt-3 flex items-center justify-end gap-2">
+        <button id="modalCancel" class="btn">Cancel</button>
+        <button id="modalApply" class="btn active">Use this text</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result modal -->
+  <div id="resultModal" class="fixed inset-0 hidden items-center justify-center z-50">
+    <div class="absolute inset-0 bg-black/40"></div>
+    <div class="relative bg-white rounded-2xl w-[min(720px,96vw)] p-6 border border-gray-200 shadow-xl">
+      <h3 class="text-xl font-semibold mb-3">Your Result</h3>
+      <div class="grid sm:grid-cols-4 gap-3 mb-4">
+        <div class="stat"><div class="text-xs text-gray-500">WPM</div><div id="resWPM" class="text-2xl font-semibold">0</div></div>
+        <div class="stat"><div class="text-xs text-gray-500">Accuracy</div><div id="resACC" class="text-2xl font-semibold">0%</div></div>
+        <div class="stat"><div class="text-xs text-gray-500">Errors</div><div id="resERR" class="text-2xl font-semibold">0</div></div>
+        <div class="stat"><div class="text-xs text-gray-500">Chars</div><div id="resCHR" class="text-2xl font-semibold">0</div></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="resSummary" class="text-sm text-gray-700"></div>
+        <div class="flex gap-2">
+          <button id="btnCopySummary" class="btn">Copy Summary</button>
+          <button id="btnCopyRaw" class="btn">Copy Result</button>
+          <button id="btnCloseResult" class="btn active">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Sample texts (EN + BN) ----------
+    const EN_TEXTS = [
+      "Typing is a practical skill that improves with mindful practice. Focus on rhythm, not raw speed. Accuracy first.",
+      "Developers love clean code and clear documentation. Tiny habits like writing tests can save hours later.",
+      "Design systems bring consistency. Good contrast, readable fonts, and generous spacing create delightful UIs.",
+      "Success grows from small, repeated actions. Show up, practice with intent, and keep your curiosity alive.",
+    ];
+    const BN_TEXTS = [
+      "টাইপিং একটি ব্যবহারিক দক্ষতা যা নিয়মিত অনুশীলনে উন্নত হয়। গতি নয়, প্রথমে মনোযোগ দিন নির্ভুলতায়।",
+      "ডেভেলপাররা পরিষ্কার কোড এবং সহজ ডকুমেন্টেশন পছন্দ করে। ছোট অভ্যাস অনেক সময় বাঁচায়।",
+      "ভালো কনট্রাস্ট, পড়তে সুবিধাজনক ফন্ট এবং পর্যাপ্ত ফাঁকা জায়গা সুন্দর ইউআই তৈরি করে।",
+      "সফলতা ছোট ছোট নিয়মিত কাজের যোগফল। প্রতিদিন চেষ্টা করুন এবং কৌতূহল জাগিয়ে রাখুন।",
+    ];
+
+    // ---------- State ----------
+    const state = {
+      mode: 'timer', // 'timer' | 'words'
+      timeLimit: 60,
+      wordLimit: 50,
+      lang: 'en',
+      sourceText: '',
+      chars: [], // [{ch, el, correct:null|true|false}]
+      index: 0,
+      started: false,
+      ended: false,
+      timerId: null,
+      timeLeft: 60,
+      errors: 0,
+      typed: 0,
+      correct: 0,
+      startTs: 0,
+    };
+
+    // ---------- Elements ----------
+    const el = {
+      btnStart: document.getElementById('btnStart'),
+      btnReset: document.getElementById('btnReset'),
+      modeBtns: document.querySelectorAll('.modeBtn'),
+      optBtns: document.getElementById('timerOptions'),
+      wordBtnsWrap: document.getElementById('wordOptions'),
+      wordBtns: () => document.querySelectorAll('.wordBtn'),
+      langBtns: document.querySelectorAll('.langBtn'),
+      btnRandom: document.getElementById('btnRandom'),
+      btnCustom: document.getElementById('btnCustom'),
+      activeModeLabel: document.getElementById('activeModeLabel'),
+      langLabel: document.getElementById('langLabel'),
+      statTime: document.getElementById('statTime'),
+      statWPM: document.getElementById('statWPM'),
+      statAcc: document.getElementById('statAcc'),
+      statErr: document.getElementById('statErr'),
+      text: document.getElementById('text'),
+      textScroll: document.getElementById('textScroll'),
+      caret: document.getElementById('caret'),
+      lastKey: document.getElementById('lastKey'),
+      modal: document.getElementById('modal'),
+      modalApply: document.getElementById('modalApply'),
+      modalCancel: document.getElementById('modalCancel'),
+      customInput: document.getElementById('customInput'),
+      resultModal: document.getElementById('resultModal'),
+      resWPM: document.getElementById('resWPM'),
+      resACC: document.getElementById('resACC'),
+      resERR: document.getElementById('resERR'),
+      resCHR: document.getElementById('resCHR'),
+      resSummary: document.getElementById('resSummary'),
+      btnCopySummary: document.getElementById('btnCopySummary'),
+      btnCopyRaw: document.getElementById('btnCopyRaw'),
+      btnCloseResult: document.getElementById('btnCloseResult'),
+      kbRows: document.querySelectorAll('#kb .kb-row'),
+    };
+
+    // ---------- Utilities ----------
+    const rand = (arr) => arr[Math.floor(Math.random()*arr.length)];
+    const clamp = (n,min,max)=>Math.max(min,Math.min(max,n));
+
+    function wordsFromText(t){
+      return t.replace(/\n/g,' ').split(/\s+/).filter(Boolean);
+    }
+
+    function buildWordsText(words){
+      return words.join(' ');
+    }
+
+    function sampleWords(lang,count){
+      const base = lang==='en'? wordsFromText(EN_TEXTS.join(' ')) : wordsFromText(BN_TEXTS.join(' '));
+      const out=[]; for(let i=0;i<count;i++) out.push(base[Math.floor(Math.random()*base.length)]||'');
+      return buildWordsText(out);
+    }
+
+    function resetStats(){
+      state.index=0; state.errors=0; state.typed=0; state.correct=0; state.timeLeft=state.timeLimit; state.started=false; state.ended=false; clearInterval(state.timerId); state.timerId=null; updateStats();
+    }
+
+    function setMode(mode){
+      state.mode=mode; document.querySelectorAll('.modeBtn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+      el.activeModeLabel.textContent = mode==='timer'? 'Timer' : 'Words';
+      el.optBtns.classList.toggle('hidden', mode!=='timer');
+      el.wordBtnsWrap.classList.toggle('hidden', mode!=='words');
+      generateText();
+    }
+
+    function setTimeLimit(v){ state.timeLimit=+v; state.timeLeft=+v; el.statTime.textContent=v; }
+    function setWordLimit(v){ state.wordLimit=+v; }
+
+    function setLang(lang){ state.lang=lang; document.querySelectorAll('.langBtn').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang)); el.langLabel.textContent= lang==='en'? 'English':'বাংলা'; generateText(); }
+
+    function generateText(custom){
+      resetStats();
+      const text = custom ? custom.trim() : (state.mode==='timer' ? (state.lang==='en'? rand(EN_TEXTS): rand(BN_TEXTS)) : sampleWords(state.lang, state.wordLimit));
+      state.sourceText = text;
+      renderText(text);
+      placeCaretAt(0);
+    }
+
+    function renderText(t){
+      el.text.innerHTML='';
+      state.chars=[];
+      // Split into words and characters for better wrapping
+      const lines = t.split(/(\n)/);
+      for(const part of lines){
+        if(part==='\n'){ const br = document.createElement('br'); el.text.appendChild(br); continue; }
+        const words = part.split(/(\s+)/);
+        for(const w of words){
+          if(/^\s+$/.test(w)){
+            // space chunk
+            const s = document.createElement('span');
+            s.textContent=w;
+            el.text.appendChild(s);
+            for(const ch of w){ state.chars.push({ch, el:s, isSpace:true}); }
+          } else {
+            const word = document.createElement('span'); word.className='word';
+            for(const ch of w){
+              const c = document.createElement('span'); c.textContent=ch; word.appendChild(c); state.chars.push({ch, el:c});
+            }
+            el.text.appendChild(word);
+          }
+        }
+      }
+    }
+
+    function placeCaretAt(i){
+      const target = state.chars[i]?.el || el.text; // next char or end
+      const r = target.getBoundingClientRect();
+      const host = el.textScroll.getBoundingClientRect();
+      const top = (r.top - host.top) + el.textScroll.scrollTop;
+      const left = (r.left - host.left) + el.textScroll.scrollLeft - 1;
+      el.caret.style.top = Math.max(8, top) + 'px';
+      el.caret.style.left = Math.max(8, left) + 'px';
+      // auto-scroll
+      if(target.scrollIntoView){ target.scrollIntoView({block:'center', inline:'nearest'}); }
+    }
+
+    function startTimer(){
+      if(state.started) return; state.started=true; state.startTs=Date.now();
+      if(state.mode==='timer'){
+        state.timerId=setInterval(()=>{
+          state.timeLeft--; el.statTime.textContent=state.timeLeft;
+          if(state.timeLeft<=0){ finishTest(); }
+          updateStats();
+        },1000);
+      }
+    }
+
+    function updateStats(){
+      const minutes = (state.mode==='timer')
+        ? ((state.timeLimit - state.timeLeft) || 1) / 60
+        : Math.max((Date.now()-state.startTs)/60000, 1/60);
+      const grossWPM = Math.round((state.typed/5) / minutes);
+      const acc = state.typed ? Math.round((state.correct/state.typed)*100) : 100;
+      el.statWPM.textContent = isFinite(grossWPM)? grossWPM : 0;
+      el.statAcc.textContent = acc + '%';
+      el.statErr.textContent = state.errors;
+      if(state.mode==='words'){
+        el.statTime.textContent = Math.ceil((state.timeLimit || 0)); // show limit placeholder
+      }
+    }
+
+    function finishTest(){
+      if(state.ended) return; state.ended=true; clearInterval(state.timerId); state.timerId=null;
+      // compute exact time taken
+      const elapsedMin = Math.max((Date.now()-state.startTs)/60000, 1/60);
+      const wpm = Math.round((state.correct/5)/elapsedMin);
+      const acc = state.typed ? Math.round((state.correct/state.typed)*100) : 100;
+      const summary = `${wpm} WPM • ${acc}% Accuracy • ${state.errors} errors • ${state.typed} chars`;
+      // show modal
+      el.resWPM.textContent = wpm;
+      el.resACC.textContent = acc + '%';
+      el.resERR.textContent = state.errors;
+      el.resCHR.textContent = state.typed;
+      el.resSummary.textContent = summary;
+      el.resultModal.classList.remove('hidden'); el.resultModal.classList.add('flex');
+    }
+
+    function resetAll(){
+      generateText();
+    }
+
+    function copyToClipboard(text){
+      navigator.clipboard.writeText(text).catch(()=>{
+        // fallback
+        const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      });
+    }
+
+    // ---------- Keyboard UI ----------
+    const KB_LAYOUT = [
+      ['Esc','1','2','3','4','5','6','7','8','9','0','-','=','Backspace'],
+      ['Tab','Q','W','E','R','T','Y','U','I','O','P','[',']','\\'],
+      ['Caps','A','S','D','F','G','H','J','K','L',';','\'','Enter'],
+      ['Shift','Z','X','C','V','B','N','M',',','.','/','Space']
+    ];
+
+    function buildKeyboard(){
+      el.kbRows.forEach((row,rowIdx)=>{
+        row.innerHTML='';
+        KB_LAYOUT[rowIdx].forEach(key=>{
+          const d=document.createElement('div');
+          d.className='key px-2 py-2 rounded-xl border bg-gray-50 text-gray-700 text-sm shadow-sm';
+          d.dataset.key=key;
+          d.textContent=key;
+          if(['Backspace','Tab','Caps','Enter','Shift','Space','Esc'].includes(key)){
+            d.classList.add('bg-white');
+          }
+          // --- নতুন অংশ শুরু ---
+          d.addEventListener('mousedown',()=>{
+            d.classList.add('bg-green-200');
+            setTimeout(()=>d.classList.remove('bg-green-200'),200);
+          });
+          // --- নতুন অংশ শেষ ---
+          row.appendChild(d);
+        });
+      });
+    }
+
+    function keyIdFromEvent(e){
+      if(e.code==='Space') return 'Space';
+      if(e.key===' ') return 'Space';
+      const map={Escape:'Esc',Backspace:'Backspace',Tab:'Tab',Enter:'Enter',Shift:'Shift'};
+      if(map[e.key]) return map[e.key];
+      let k = e.key.length===1? e.key.toUpperCase(): e.key;
+      return k;
+    }
+
+    function highlightKey(id,on=true){
+      const elKey = document.querySelector(`.key[data-key="${CSS.escape(id)}"]`);
+      if(elKey){ elKey.classList.toggle('active',on); }
+    }
+
+    // ---------- Typing Engine ----------
+    function handleInput(key){
+      if(state.ended) return;
+      if(!state.started && key.length){ startTimer(); }
+      // Special keys
+      if(key==='Escape'){ resetAll(); return; }
+      if(key==='Backspace'){
+        if(state.index>0){
+          state.index--; const item=state.chars[state.index];
+          if(item){ item.el.classList.remove('bg-red-100','text-red-600','bg-green-100','text-green-700'); }
+          // adjust stats
+          state.typed = Math.max(0, state.typed-1);
+          // if previously incorrect, maybe reduce errors
+          // crude: recompute errors
+          state.errors = el.text.querySelectorAll('.text-red-600').length;
+          placeCaretAt(state.index);
+          updateStats();
+        }
+        return;
+      }
+      if(key==='Enter'){
+        // Treat as newline if text contains it, else ignore
+        const expected = state.chars[state.index]?.ch;
+        if(expected==='\n'){
+          commitChar('\n');
+        } else if(!state.started){ startTimer(); }
+        return;
+      }
+
+      // Regular char
+      const ch = state.chars[state.index]?.ch;
+      if(ch===undefined){ // done
+        finishTest();
+        return;
+      }
+      const inputChar = key.length===1? key : (key==='Space'? ' ' : '');
+      if(!inputChar) return;
+      commitChar(inputChar);
+    }
+
+    function commitChar(inputChar){
+      const item = state.chars[state.index];
+      const expected = item?.ch;
+      if(expected===undefined){
+        // --- নতুন অংশ শুরু ---
+        if(state.mode==='timer' && !state.ended && state.timeLeft>0){
+          // নতুন random টেক্সট যোগ করুন
+          const newText = state.lang==='en'? rand(EN_TEXTS) : rand(BN_TEXTS);
+          state.sourceText += ' ' + newText;
+          renderText(state.sourceText);
+          placeCaretAt(state.index);
+          return;
+        }
+        // --- নতুন অংশ শেষ ---
+        finishTest();
+        return;
+      }
+      state.typed++;
+      if(inputChar===expected){
+        item.el.classList.remove('bg-red-100','text-red-600');
+        item.el.classList.add('bg-green-100','text-green-700');
+        state.correct++;
+      } else {
+        item.el.classList.add('bg-red-100','text-red-600');
+        state.errors++;
+      }
+      state.index++;
+      placeCaretAt(state.index);
+      updateStats();
+
+      // Words mode end condition
+      if(state.mode==='words' && state.index>=state.chars.length){ finishTest(); }
+    }
+
+    // ---------- Events ----------
+    document.addEventListener('keydown', (e)=>{
+      // Avoid typing when modals open
+      if(!el.modal.classList.contains('hidden') || !el.resultModal.classList.contains('hidden')) return;
+      const id = keyIdFromEvent(e);
+      highlightKey(id,true);
+      el.lastKey.textContent = id;
+      if(['Tab','Caps','Shift','Control','Alt','Meta'].includes(e.key)) return; // ignore
+      e.preventDefault();
+      handleInput(e.key);
+    });
+
+    document.addEventListener('keyup',(e)=>{ highlightKey(keyIdFromEvent(e),false); });
+
+    el.btnStart.addEventListener('click',()=>{ if(!state.started) startTimer(); });
+    el.btnReset.addEventListener('click', resetAll);
+
+    el.modeBtns.forEach(b=> b.addEventListener('click',()=> setMode(b.dataset.mode)));
+    el.optBtns.querySelectorAll('.optBtn').forEach(b=> b.addEventListener('click',()=>{
+      el.optBtns.querySelectorAll('.optBtn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active'); setTimeLimit(b.dataset.value); resetAll();
+    }));
+
+    const wb = ()=> el.wordBtns().forEach(b=> b.addEventListener('click',()=>{
+      el.wordBtns().forEach(x=>x.classList.remove('active')); b.classList.add('active'); setWordLimit(b.dataset.value); generateText();
+    }));
+
+    wb(); // attach now (static)
+
+    el.langBtns.forEach(b=> b.addEventListener('click',()=> setLang(b.dataset.lang)));
+
+    el.btnRandom.addEventListener('click',()=> generateText());
+    el.btnCustom.addEventListener('click',()=>{ el.modal.classList.remove('hidden'); el.modal.classList.add('flex'); el.customInput.value=''; el.customInput.focus(); });
+
+    el.modalCancel.addEventListener('click',()=>{ el.modal.classList.add('hidden'); el.modal.classList.remove('flex'); });
+    el.modalApply.addEventListener('click',()=>{
+      const t=el.customInput.value.trim(); if(t.length<3) return; el.modal.classList.add('hidden'); el.modal.classList.remove('flex'); generateText(t);
+    });
+
+    el.btnCloseResult.addEventListener('click',()=>{ el.resultModal.classList.add('hidden'); el.resultModal.classList.remove('flex'); });
+
+    el.btnCopySummary.addEventListener('click',()=>{
+      const s = el.resSummary.textContent + `\nMode: ${state.mode==='timer'? state.timeLimit+'s timer': state.wordLimit+' words'}\nLanguage: ${state.lang==='en'?'English':'বাংলা'}`;
+      copyToClipboard(s);
+    });
+    el.btnCopyRaw.addEventListener('click',()=>{
+      const data = {
+        wpm: el.resWPM.textContent,
+        accuracy: el.resACC.textContent,
+        errors: el.resERR.textContent,
+        chars: el.resCHR.textContent,
+        mode: state.mode,
+        timeLimit: state.timeLimit,
+        wordLimit: state.wordLimit,
+        lang: state.lang,
+        date: new Date().toISOString(),
+      };
+      copyToClipboard(JSON.stringify(data, null, 2));
+    });
+
+    // Init
+    buildKeyboard();
+    setMode('timer'); setTimeLimit(60); setLang('en'); generateText();
+  </script>
+</body>
+</html>
